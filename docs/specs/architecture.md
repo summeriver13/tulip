@@ -23,22 +23,30 @@ A 股行情）；引擎在本仓，专有策略在私有仓 `tulip-alpha`。
 
 ### 数据源：SteamDT 开放平台
 
-- 文档：https://doc.steamdt.com/450452402e0 ；基址 `https://open.steamdt.com`；调用需要开放平台接口权限凭证，
-  token 存 `.env`（已在 .gitignore），不入库。
-- 已确认的路径（2027-01-01 从文档页解析）：
+- 文档：https://doc.steamdt.com/450452402e0 ；基址 `https://open.steamdt.com`。
+- 鉴权：`Authorization: Bearer <API_KEY>`（2027-01-01 实测；错误码 4001=apiKey错误，4002=apiKey不能为空，
+  4005=当前接口请求已达到上限）。key 存本仓 `.env` 的 `STEAMDT_API_KEY`（已在 .gitignore），不入库、不进对话。
+- 限流（接口权限列表页 /6369437m0）：item kline 120/分、price/single 60/分、price/batch 1/分、
+  饰品基础信息 `/open/cs2/v1/base` 每日 1 次、检视图 100/日、磨损 36000/时；
+  broad kline / broad index / price/avg 未列次数，实测一分钟内连打约 15 次后返回 4005，等 65 秒恢复
+  → 限流按分钟窗，具体上限未知，探针要限速、别并发。
 
-| 类 | 路径 | 说明 |
+| 接口 | 方法与参数 | 实测返回（2027-01-01） |
 |---|---|---|
-| 大盘 | `/open/cs2/broad/v1/kline` | 大盘指数 K 线，`type` 1=时k / 2=日k / 3=周k；`endTime` 为 Unix 秒，传入则向前回看 |
-| 大盘 | `/open/cs2/broad/v1/index` | 大盘最新指数 |
-| 饰品 | `/open/cs2/item/v1/kline` | 单饰品 K 线 |
-| 饰品 | `/open/cs2/v1/base` | 饰品基础信息（按 marketHashName） |
-| 价格 | `/open/cs2/v1/price/single`、`/price/batch` | 单查 / 批量查饰品价格（marketHashName） |
-| 价格 | `/open/cs2/v1/price/avg` | 全平台近 7 天均价 |
-| 磨损 | `/open/cs2/v1/wear`、`/v2/wear`、`/v1/inspect`、`/v2/inspect` | 按 ASMD 参数或检视链接查磨损度 / 生成检视图 |
+| `POST /open/cs2/broad/v1/kline` | body `{"type": 1\|2\|3, "maxTime": <unix 秒>}`；type 1=时k 2=日k 3=周k；`maxTime` 为向前查询截止点，**传 0 得空数组**，省略则默认当前时间 | `data` 为行数组 `[ts, open, close, high, low]`（文档：2=开盘指数 3=收盘指数 4=最高指数 5=最低指数）。日 k 的 ts 不是整日边界（如 1767369310），而是更新时刻；相邻行差 86400 秒 |
+| `GET /open/cs2/broad/v1/index` | 无参 | `broadMarketIndex`（731.25）、`updateTime`（unix 秒）、`diffYesterday`、`diffYesterdayRatio`（百分数，-1.0567 即 −1.06%）、`historyMarketIndexList`（`[ts, index]`，小时级 3600 秒步长） |
+| `POST /open/cs2/item/v1/kline` | body `{"marketHashName", "type": 1\|2\|3, "platform": "ALL\|BUFF\|YOUPIN\|C5\|STEAM\|HALOSKINS", "specialStyle"}`；platform 不传默认 ALL | 同 `[ts, open, close, high, low]`；日 k 的 ts 对齐北京 00:00（如 1767283200）；不含成交量 |
+| `GET /open/cs2/v1/price/single` | query `marketHashName` | `data` 为各平台数组：`platform`、`platformItemId`、`sellPrice`、`sellCount`、`biddingPrice`、`biddingCount`、`updateTime`；实测含 C5/HALOSKINS/YOUPIN/WAXPEER/STEAM/BUFF 等 |
+| `GET /open/cs2/v1/price/batch` | marketHashName 批量（1/分） | 未探 |
+| `GET /open/cs2/v1/price/avg` | query `marketHashName` | `avgPrice` 与 `dataList`（各平台 `platform` + `avgPrice`）；AK-47 Redline FT 实测 avgPrice 177.27，STEAM 203.81 高于 BUFF 168.04 |
+| `/open/cs2/v1/base` | 饰品基础信息（每日 1 次，别乱调） | 未探 |
+| `/open/cs2/v1/wear`、`/v2/wear`、`/v1/inspect`、`/v2/inspect` | 磨损度 / 检视图（ASMD 参数或检视链接） | 未探 |
 
-- 口径待侦察（未验证，先别写进代码）：K 线是「大盘指数」还是「成交均价」，`endTime` 回看单次能取多长窗，
-  限流与配额，`price` 系列是挂单价还是成均价。口径不清前只跑小样本探针。
+- 口径结论：`price/single` 的 `sellPrice` / `biddingPrice` 是挂单价（配 `sellCount` / `biddingCount` 档位深度），
+  不是成交价；`price/avg` 是近 7 天均价（跨平台）。K 线无成交量 → 成交量需另找来源，
+  回测容量约束暂只能用盘口深度 `sellCount`/`biddingCount` 近似。
+- 仍未验证：K 线是平台合成指数还是成交加权价；`maxTime` 单次能回看多长窗（首次日 k 返回从 2026-01-02 起，
+  未见更早）；`type=1` 时 k 的分辨率；各平台 `updateTime` 的滞后。
 
 - **数据类=自持**：数据落本仓 `data/`，不入湖；`QDATA_ROOT`/`qdata` 不适用于本仓（ADR-0023）。
 - 每个数据集带 manifest → `data/manifests/<数据集>.json`（覆盖区间、行数、来源、生成版本、
@@ -57,4 +65,5 @@ A 股行情）；引擎在本仓，专有策略在私有仓 `tulip-alpha`。
     uv sync
     uv run pytest -q
     bash scripts/check_rules.sh
+
 
