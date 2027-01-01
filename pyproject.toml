@@ -1,0 +1,40 @@
+[project]
+name = "tulip"
+version = "0.1.0"
+description = "CS2 皮肤市场量化研究：Steam 市场数据自持与统一回测引擎"
+readme = "README.md"
+authors = [
+    { name = "Xia Jiang", email = "xia.jiang.code@outlook.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "requests>=2.34.2",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.40.2",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# 只开能挡住真问题的规则，不追风格分；需要更严时按需加。
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+# RUF001~003 是全角标点告警：本项目注释与 docstring 强制中文，全角标点是常态。
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

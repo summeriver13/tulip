@@ -1,0 +1,8 @@
+{
+  // 只检查自有代码：src 是源码，tests 与 scripts 是闸门与探针入口。
+  // data/、outputs/ 是数据与产物，不属于代码。
+  "include": ["src", "tests", "scripts"],
+  "exclude": ["data", "outputs", "logs", "**/__pycache__"],
+  "pythonVersion": "3.12",
+  "reportMissingTypeStubs": "warning"
+}
