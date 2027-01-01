@@ -21,10 +21,29 @@ A 股行情）；引擎在本仓，专有策略在私有仓 `tulip-alpha`。
 
 ## 输入数据
 
+### 数据源：SteamDT 开放平台
+
+- 文档：https://doc.steamdt.com/450452402e0 ；基址 `https://open.steamdt.com`；调用需要开放平台接口权限凭证，
+  token 存 `.env`（已在 .gitignore），不入库。
+- 已确认的路径（2027-01-01 从文档页解析）：
+
+| 类 | 路径 | 说明 |
+|---|---|---|
+| 大盘 | `/open/cs2/broad/v1/kline` | 大盘指数 K 线，`type` 1=时k / 2=日k / 3=周k；`endTime` 为 Unix 秒，传入则向前回看 |
+| 大盘 | `/open/cs2/broad/v1/index` | 大盘最新指数 |
+| 饰品 | `/open/cs2/item/v1/kline` | 单饰品 K 线 |
+| 饰品 | `/open/cs2/v1/base` | 饰品基础信息（按 marketHashName） |
+| 价格 | `/open/cs2/v1/price/single`、`/price/batch` | 单查 / 批量查饰品价格（marketHashName） |
+| 价格 | `/open/cs2/v1/price/avg` | 全平台近 7 天均价 |
+| 磨损 | `/open/cs2/v1/wear`、`/v2/wear`、`/v1/inspect`、`/v2/inspect` | 按 ASMD 参数或检视链接查磨损度 / 生成检视图 |
+
+- 口径待侦察（未验证，先别写进代码）：K 线是「大盘指数」还是「成交均价」，`endTime` 回看单次能取多长窗，
+  限流与配额，`price` 系列是挂单价还是成均价。口径不清前只跑小样本探针。
+
 - **数据类=自持**：数据落本仓 `data/`，不入湖；`QDATA_ROOT`/`qdata` 不适用于本仓（ADR-0023）。
 - 每个数据集带 manifest → `data/manifests/<数据集>.json`（覆盖区间、行数、来源、生成版本、
   sha256），与 `market-data` 的清单契约一致。
-- 数据源为第三方（Steam 社区市场等）：字段或限流变化会让采集失败，manifest 记录抓取时间。
+- 数据源为第三方（SteamDT 开放平台）：字段或限流变化会让采集失败，manifest 记录抓取时间。
 - `data/` 进本仓 `.gitignore`，根容器 `.gitignore` 同时忽略 `tulip/`。
 
 ## 产物
@@ -38,3 +57,4 @@ A 股行情）；引擎在本仓，专有策略在私有仓 `tulip-alpha`。
     uv sync
     uv run pytest -q
     bash scripts/check_rules.sh
+
